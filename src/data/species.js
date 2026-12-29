@@ -43,7 +43,7 @@ export const SPECIES = [
   },
   {
     id: 'pine', name: 'Scots Pine', latin: 'Pinus sylvestris', layer: 'canopy', icon: '🌲',
-    internode: 0.34, branchAngle: 78, lambda: 0.8, tropUp: 0.5, latTrop: -0.02, photo: 0.2, maxShoot: 3, shed: 0.24,
+    internode: 0.32, branchAngle: 76, lambda: 0.58, tropUp: 0.32, latTrop: -0.02, photo: 0.3, maxShoot: 3, shed: 0.15,
     maxH: 22, tipR: 0.006, density: 510, stems: 1, vigor: 0.9,
     leafType: LEAF.NEEDLE, leafSize: 0.16, leaves: 6, leafYears: 3, deciduous: false,
     leaf: '#2f5232', autumn: '#2f5232', bark: '#8a5a3c',
@@ -54,7 +54,7 @@ export const SPECIES = [
   },
   {
     id: 'birch', name: 'Silver Birch', latin: 'Betula pendula', layer: 'canopy', icon: '🌳',
-    internode: 0.36, branchAngle: 36, lambda: 0.62, tropUp: 0.32, latTrop: -0.12, photo: 0.4, maxShoot: 4, shed: 0.3,
+    internode: 0.34, branchAngle: 32, lambda: 0.62, tropUp: 0.32, latTrop: 0.0, photo: 0.4, maxShoot: 4, shed: 0.3,
     maxH: 19, tipR: 0.0058, density: 640, stems: 1, vigor: 1.2,
     leafType: LEAF.BROAD, leafSize: 0.08, leaves: 6, leafYears: 1, deciduous: true,
     leaf: '#6a9a3a', autumn: '#e8c64a', bark: '#e9e5dc',
