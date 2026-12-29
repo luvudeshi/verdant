@@ -137,7 +137,7 @@ async function loadLocation(base) {
   li.className = 'ok'; li.querySelector('.st').textContent = '✓';
   li.querySelector('.det').textContent = `${S.shown.trees.length} plants laid out by sun path and canopy layer`;
   setTimeout(() => { ld.classList.add('fade'); setTimeout(() => ld.classList.add('hidden'), 800); }, 900);
-  $('#landing').classList.add('gone');
+  setLanding(false);
   toast(`Designed a ${S.shown.trees.length}-plant guild for a ${site.koppen.name.toLowerCase()} climate. Press ▶ to watch it grow.`, 6000);
 }
 
@@ -365,7 +365,7 @@ $('#mono').onclick = async () => {
   toast(`Monoculture: 16 × ${d.species.name}. Compare its carbon, diversity and network with a guild.`);
 };
 $('#clear').onclick = async () => { await call('clear'); receive(await call('plant', { plants: [] })); S.t = Math.max(0, S.site.phen.leafOut - 0.06); S.selected = null; renderInspector(); };
-$('#siteChip').onclick = () => { $('#landing').classList.remove('gone'); $('#q').focus(); };
+$('#siteChip').onclick = () => { setLanding(true); $('#q').focus(); };
 
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
@@ -400,7 +400,9 @@ $('#geo').onclick = () => {
     loadLocation({ ...nm, lat, lon });
   }, () => toast('Location permission was denied.'));
 };
-$('#explore').onclick = () => { $('#landing').classList.add('gone'); };
+$('#explore').onclick = () => setLanding(false);
+function setLanding(on) { $('#landing').classList.toggle('gone', !on); document.body.classList.toggle('landing', on); }
+setLanding(true);
 
 // ------------------------------------------------------------------ HUD
 let hudT = 0, frames = 0, fps = 60;

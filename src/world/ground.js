@@ -15,7 +15,7 @@ float plotLight(vec2 p, out float inPlot) {
 export const groundUniforms = {
   uGrassA: { value: new THREE.Color('#4d6b2c') },
   uGrassB: { value: new THREE.Color('#6f8a3a') },
-  uLitter: { value: new THREE.Color('#5b4630') },
+  uLitter: { value: new THREE.Color('#6a4f2e') },
   uSoil: { value: new THREE.Color('#4a3828') },
   uGrassTint: { value: new THREE.Color('#ffffff') },
   uGrassH: { value: 1 }
@@ -47,9 +47,9 @@ export function createGround() {
         float n = n1 * 0.55 + n2 * 0.3 + n3 * 0.15;
         float inPlot;
         float light = plotLight(p, inPlot);
-        vec3 meadow = mix(uGrassA, uGrassB, smoothstep(0.35, 0.65, n)) * uGrassTint;
+        vec3 meadow = mix(uGrassA, uGrassB, smoothstep(0.35, 0.65, n)) * uGrassTint * 0.82;
         vec3 litter = mix(uLitter, uSoil, n2) * (0.8 + 0.4 * n3);
-        vec3 col = mix(litter, meadow, smoothstep(0.3, 0.8, light));
+        vec3 col = mix(mix(litter, meadow, 0.35), meadow, smoothstep(0.25, 0.75, light));
         // snow settles less under dense canopy
         col = mix(col, vec3(0.88, 0.92, 0.98) * (0.92 + 0.08 * n3), uSnow * smoothstep(0.1, 0.5, light + 0.25));
         // light-map overlay: what fraction of full sun reaches the ground
@@ -99,6 +99,7 @@ export function createGrass(count = 120000, extent = 80) {
       .replace('#include <common>', `#include <common>
         uniform float uClock, uWind, uSnow, uUnder, uGrassH;
         uniform vec3 uGrassA, uGrassB, uGrassTint;
+        varying float vGrassY;
         ${LIGHT_SAMPLE}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 0.0, 1.0);')
       .replace('#include <begin_vertex>', `
@@ -113,14 +114,25 @@ export function createGrass(count = 120000, extent = 80) {
         transformed.z += (sin(ph) * 0.5 + 0.6) * bend * 0.22 * uWind;
         transformed.x += cos(ph * 0.7) * bend * 0.08 * uWind;`)
       .replace('#include <color_vertex>', `#include <color_vertex>
+        vGrassY = position.y;
         vec2 orgc = vec2(instanceMatrix[3].x, instanceMatrix[3].z);
         vColor.rgb *= mix(uGrassA, uGrassB, fract(sin(dot(orgc, vec2(12.9898, 78.233))) * 43758.5453)) * uGrassTint * 1.25;`);
+  };
+  const origCompile = mat.onBeforeCompile;
+  mat.onBeforeCompile = shader => {
+    origCompile(shader);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vGrassY;')
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        // grass lit like a canopy: mostly world-up normal, a little of the blade's own
+        normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.75));`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.05 * vGrassY;');
   };
   const mesh = new THREE.InstancedMesh(g, mat, count);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   for (let i = 0; i < count; i++) {
     // denser near the plot, sparser far away
-    const r = Math.pow(Math.random(), 0.75) * extent * 0.5, a = Math.random() * Math.PI * 2;
+    const r = Math.pow(Math.random(), 0.62) * extent * 0.5, a = Math.random() * Math.PI * 2;
     p.set(Math.cos(a) * r, 0, Math.sin(a) * r);
     e.set((Math.random() - 0.5) * 0.4, Math.random() * Math.PI, (Math.random() - 0.5) * 0.4);
     q.setFromEuler(e);

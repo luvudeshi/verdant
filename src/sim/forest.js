@@ -30,6 +30,7 @@ const WCELL = 1;                 // water/nitrogen grid cell (m)
 const WN = PLOT / WCELL;
 const DEG = Math.PI / 180;
 const GOLDEN = 137.5 * DEG;
+const LEAF_MULT = 4.2, LEAF_SIZE = 1.75, BARK_VIS = 1.45; // render leaves as clusters around each shoot
 
 export function mulberry(seed) {
   let a = seed >>> 0;
@@ -654,9 +655,9 @@ export class Forest {
       const [u, w] = perpBasis(d);
       pushMat(arr, x0, y0, z0, [u[0] * r, u[1] * r, u[2] * r], [d[0] * len, d[1] * len, d[2] * len], [w[0] * r, w[1] * r, w[2] * r]);
     };
-    const leafBudget = 260000;
+    const leafBudget = 300000;
     const live = this.trees.filter(t => !t.dead);
-    const totalFol = live.reduce((s, t) => s + (t.stats.foliage || 0) * t.sp.leaves, 0);
+    const totalFol = live.reduce((s, t) => s + (t.stats.foliage || 0) * t.sp.leaves * LEAF_MULT, 0);
     const leafScale = Math.min(1, leafBudget / Math.max(1, totalFol));
 
     for (const t of this.trees) {
@@ -671,12 +672,12 @@ export class Forest {
         if (!n.alive || n.i === 0) continue;
         const p = nodes[n.parent];
         const r1 = n.m >= 0 && nodes[n.m].alive ? nodes[n.m].r : n.r * 0.75;
-        cyl(B, p.x, p.y, p.z, n.x, n.y, n.z, n.r);
+        cyl(B, p.x, p.y, p.z, n.x, n.y, n.z, n.r * BARK_VIS);
         Bg.push(n.ox, n.oy, n.oz, n.birth);
         Bi.push(sp.index, n.rand, Math.min(1, r1 / n.r), t.dead ? 1 : 0);
         if (t.dead || !t.isFoliage(n, year)) continue;
         // leaves
-        const cnt = Math.max(1, Math.round(sp.leaves * leafScale * (0.7 + 0.6 * r())));
+        const cnt = Math.max(1, Math.round(sp.leaves * LEAF_MULT * leafScale * (0.7 + 0.6 * r())));
         const d = [n.dx, n.dy, n.dz];
         const [u, w] = perpBasis(d);
         for (let k = 0; k < cnt; k++) {
@@ -684,7 +685,8 @@ export class Forest {
           const ang = n.phyl + k * GOLDEN + r() * 0.6;
           const ca = Math.cos(ang), sa = Math.sin(ang);
           const out = [u[0] * ca + w[0] * sa, u[1] * ca + w[1] * sa, u[2] * ca + w[2] * sa];
-          const px = p.x + (n.x - p.x) * tt, py = p.y + (n.y - p.y) * tt, pz = p.z + (n.z - p.z) * tt;
+          const spread = sp.internode * 0.45;
+          const px = p.x + (n.x - p.x) * tt + (r() - 0.5) * spread, py = p.y + (n.y - p.y) * tt + (r() - 0.5) * spread * 0.6, pz = p.z + (n.z - p.z) * tt + (r() - 0.5) * spread;
           const needle = sp.leafType === 2;
           // leaf axis: outward + along shoot, drooping slightly
           const Y = norm3([out[0] * 0.9 + d[0] * (needle ? 0.9 : 0.5), out[1] * 0.9 + d[1] * 0.5 - 0.25 + (needle ? 0.3 : 0), out[2] * 0.9 + d[2] * 0.5]);
@@ -694,7 +696,7 @@ export class Forest {
           const cr = Math.cos(roll), sr = Math.sin(roll);
           const X2 = [X[0] * cr + Nn[0] * sr, X[1] * cr + Nn[1] * sr, X[2] * cr + Nn[2] * sr];
           const Z2 = [Nn[0] * cr - X[0] * sr, Nn[1] * cr - X[1] * sr, Nn[2] * cr - X[2] * sr];
-          const s = sp.leafSize * (0.75 + 0.5 * r()) * (0.7 + 0.3 * t.env);
+          const s = sp.leafSize * LEAF_SIZE * (0.75 + 0.5 * r()) * (0.7 + 0.3 * t.env);
           pushMat(L, px, py, pz, [X2[0] * s, X2[1] * s, X2[2] * s], [Y[0] * s, Y[1] * s, Y[2] * s], [Z2[0] * s, Z2[1] * s, Z2[2] * s]);
           const j = 0.85 + 0.3 * r(), hue = (r() - 0.5) * 0.08;
           const shade = 0.75 + 0.25 * n.L;

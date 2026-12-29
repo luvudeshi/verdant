@@ -23,10 +23,36 @@ const tmpC = new THREE.Color();
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
+// Distant woodland ring: low-poly crowns that give the meadow a horizon and depth.
+function createTreeline() {
+  const g = new THREE.Group();
+  const crown = new THREE.IcosahedronGeometry(1, 1), trunk = new THREE.CylinderGeometry(0.15, 0.25, 1, 5).translate(0, 0.5, 0);
+  const n = 1400;
+  const cm = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), n);
+  const tm = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: '#3a2e24', roughness: 1 }), n);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, r = 165 + Math.pow(Math.random(), 1.3) * 320;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const h = 9 + Math.random() * 13, w = h * (0.3 + Math.random() * 0.12);
+    const conifer = Math.random() < 0.3;
+    q.setFromEuler(new THREE.Euler(0, Math.random() * 6, 0));
+    m.compose(new THREE.Vector3(x, h * (conifer ? 0.55 : 0.62), z), q, new THREE.Vector3(w, h * (conifer ? 0.55 : 0.4), w));
+    cm.setMatrixAt(i, m);
+    c.set(conifer ? '#33503a' : '#4d6a3c').offsetHSL((Math.random() - 0.5) * 0.04, -0.1, (Math.random() - 0.5) * 0.06);
+    cm.setColorAt(i, c);
+    m.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(w * 0.6, h * 0.5, w * 0.6));
+    tm.setMatrixAt(i, m);
+  }
+  cm.receiveShadow = false;
+  g.add(cm, tm);
+  return g;
+}
+
 export class World {
   constructor(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     r.setSize(window.innerWidth, window.innerHeight);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 0.62;
@@ -34,7 +60,7 @@ export class World {
     r.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = this.scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2('#b9cbe0', 0.0062);
+    scene.fog = new THREE.FogExp2('#b9cbe0', 0.003);
     const cam = this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.08, 4000);
     cam.position.set(34, 16, 38);
     const ctl = this.controls = new OrbitControls(cam, canvas);
@@ -60,8 +86,8 @@ export class World {
     this.envScene.add(this.envSky);
     for (const s of [this.sky, this.envSky]) {
       const u = s.material.uniforms;
-      u.rayleigh.value = 1.6; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8;
-      u.cloudCoverage.value = 0.38; u.cloudDensity.value = 0.45; u.cloudElevation.value = 0.55;
+      u.rayleigh.value = 2.4; u.mieCoefficient.value = 0.0028; u.mieDirectionalG.value = 0.82;
+      u.cloudCoverage.value = 0.3; u.cloudDensity.value = 0.5; u.cloudElevation.value = 0.55;
     }
     this.pmrem = new THREE.PMREMGenerator(r);
     this.envRT = null;
@@ -81,9 +107,11 @@ export class World {
 
     this.ground = createGround();
     scene.add(this.ground);
-    this.grass = createGrass();
+    this.grass = createGrass(170000, 130);
     scene.add(this.grass);
 
+    this.treeline = createTreeline();
+    scene.add(this.treeline);
     this.forest = new ForestView(scene);
     this.under = new Underground(scene);
     this.leaves = new FallingLeaves(scene, leafAtlas());
@@ -105,6 +133,7 @@ export class World {
     this.composer.addPass(this.bokeh);
     this.composer.addPass(new OutputPass());
 
+    this.darkBg = new THREE.Color('#05080a');
     this.state = { under: 0, overlay: 0, snow: 0, grassH: 1, firefly: 0 };
     this.tween = null;
     this.cinematic = false;
@@ -185,8 +214,8 @@ export class World {
   setView(view) {
     this.view = view;
     if (view === 'under') {
-      this.controls.maxPolarAngle = Math.PI * 0.62;
-      this.flyTo([22, 4, 30], [0, -1.2, 0]);
+      this.controls.maxPolarAngle = Math.PI * 0.75;
+      this.flyTo([19, 1.6, 24], [0, -1.3, 0]);
     } else {
       this.controls.maxPolarAngle = Math.PI * 0.485;
       if (this.camera.position.y < 1.5 || view === 'canopy') this.flyTo([34, 16, 38], [0, 3.5, 0]);
@@ -220,13 +249,14 @@ export class World {
     tmpC.set('#fff4e3').lerp(new THREE.Color('#ff9a4a'), warm * 0.85);
     if (day < 0.5) tmpC.lerp(new THREE.Color('#8fa8ff'), 1 - day * 2);
     this.sun.color.copy(tmpC);
-    this.sun.intensity = lerp(0.22, 3.4, day) * (1 - 0.25 * warm);
-    this.hemi.intensity = lerp(0.12, 0.4, day);
-    this.renderer.toneMappingExposure = lerp(0.95, 0.6, day);
+    this.sun.intensity = lerp(0.22, 4.6, day) * (1 - 0.25 * warm);
+    this.hemi.intensity = lerp(0.1, 0.22, day);
+    this.renderer.toneMappingExposure = lerp(0.95, 0.5, day);
     // fog takes the horizon colour
-    const fogC = new THREE.Color('#bdd0e4').lerp(new THREE.Color('#e7b58c'), warm * 0.8).lerp(new THREE.Color('#0d1424'), night);
+    const fogC = new THREE.Color('#bdd0e4').lerp(new THREE.Color('#e7b58c'), warm * 0.8).lerp(new THREE.Color('#0d1424'), night)
+      .lerp(new THREE.Color('#05080a'), this.state.under);
     this.scene.fog.color.copy(fogC);
-    this.scene.fog.density = lerp(0.0058, 0.009, s.under);
+    this.scene.fog.density = lerp(0.003, 0.006, s.under);
 
     if (sunDir.distanceTo(this.lastEnvSun) > 0.025) {
       this.lastEnvSun.copy(sunDir);
@@ -296,7 +326,15 @@ export class World {
     this.controls.update();
     this.bokeh.enabled = this.cinematic && this.state.under < 0.1;
     if (this.bokeh.enabled) this.bokeh.uniforms.focus.value = this.camera.position.distanceTo(this.controls.target);
-    this.bloom.strength = lerp(0.16, 0.9, this.state.under) + this.state.firefly * 0.2;
+    // bloom only for genuinely emissive things (the fungal network, fireflies); the HDR sky would wash out
+    this.bloom.enabled = this.state.under > 0.02 || this.state.firefly > 0.02;
+    this.bloom.threshold = this.state.under > 0.02 ? 0.55 : 0.9;
+    this.bloom.strength = lerp(0.3, 1.1, this.state.under) + this.state.firefly * 0.4;
+    this.sky.visible = this.state.under < 0.55;
+    this.scene.background = this.sky.visible ? null : this.darkBg;
+    this.hemi.intensity *= 1 - 0.6 * this.state.under;
+    this.sun.intensity *= 1 - 0.7 * this.state.under;
+    this.scene.environmentIntensity = lerp(0.08, 0.38, day) * (1 - 0.7 * this.state.under);
     this.composer.render(dt);
   }
 }
