@@ -18,7 +18,8 @@ export const groundUniforms = {
   uLitter: { value: new THREE.Color('#6a4f2e') },
   uSoil: { value: new THREE.Color('#4a3828') },
   uGrassTint: { value: new THREE.Color('#ffffff') },
-  uGrassH: { value: 1 }
+  uGrassH: { value: 1 },
+  uPlants: { value: Array.from({ length: 64 }, () => new THREE.Vector3(0, 0, -1)) }
 };
 
 export function createGround() {
@@ -36,6 +37,7 @@ export function createGround() {
         uniform vec3 uGrassA, uGrassB, uLitter, uSoil, uGrassTint;
         uniform float uSnow, uOverlay, uUnder, uTime;
         uniform vec3 uHover;
+        uniform vec3 uPlants[64];
         ${LIGHT_SAMPLE}
         vec3 heat(float t) {
           vec3 a = vec3(0.05, 0.05, 0.25), b = vec3(0.1, 0.45, 0.55), c = vec3(0.45, 0.8, 0.3), d = vec3(1.0, 0.92, 0.35);
@@ -50,6 +52,16 @@ export function createGround() {
         vec3 meadow = mix(uGrassA, uGrassB, smoothstep(0.35, 0.65, n)) * uGrassTint * 0.82;
         vec3 litter = mix(uLitter, uSoil, n2) * (0.8 + 0.4 * n3);
         vec3 col = mix(mix(litter, meadow, 0.35), meadow, smoothstep(0.25, 0.75, light));
+        // mulch rings around each planted tree
+        float mulch = 0.0;
+        for (int i = 0; i < 64; i++) {
+          vec3 pl = uPlants[i];
+          if (pl.z < 0.0) break;
+          float d = length(p - pl.xy);
+          mulch = max(mulch, 1.0 - smoothstep(pl.z * 0.75, pl.z, d + (n3 - 0.5) * 0.25));
+        }
+        vec3 mulchC = mix(vec3(0.24, 0.16, 0.09), vec3(0.42, 0.3, 0.18), n3) ;
+        col = mix(col, mulchC, mulch * 0.92);
         // snow settles less under dense canopy
         col = mix(col, vec3(0.88, 0.92, 0.98) * (0.92 + 0.08 * n3), uSnow * smoothstep(0.1, 0.5, light + 0.25));
         // light-map overlay: what fraction of full sun reaches the ground

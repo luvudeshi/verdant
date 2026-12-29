@@ -189,7 +189,7 @@ async function fetchSoil(lat, lon) {
   const depths = ['0-5cm', '5-15cm', '15-30cm', '30-60cm', '60-100cm'];
   const url = `https://rest.isric.org/soilgrids/v2.0/properties/query?lon=${lon}&lat=${lat}` +
     props.map(p => `&property=${p}`).join('') + depths.map(d => `&depth=${d}`).join('') + '&value=mean';
-  const j = await getJSON(url, 30000);
+  const j = await getJSON(url, 10000);
   const out = { layers: depths.map(d => ({ depth: d })) };
   for (const layer of j.properties.layers) {
     const f = layer.unit_measure?.d_factor || 1;

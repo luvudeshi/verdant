@@ -157,9 +157,10 @@ export class Tree {
       let d = norm3([Math.sin(tilt) * Math.cos(ang), Math.cos(tilt), Math.sin(tilt) * Math.sin(ang)]);
       let parent = 0;
       let p = [x, 0, z];
-      const seg = nStems > 1 ? 2 : 3;
+      const seg = nStems > 1 ? 3 : 5;
       for (let m = 0; m < seg; m++) {
-        const l = sp.internode * 0.8;
+        const l = sp.internode * 0.85;
+        d = norm3([d[0] + (r() - 0.5) * 0.12, d[1], d[2] + (r() - 0.5) * 0.12]);
         p = [p[0] + d[0] * l, p[1] + d[1] * l, p[2] + d[2] * l];
         const n = this.addNode(parent, p[0], p[1], p[2], d[0], d[1], d[2], l, year, 0);
         n.phyl = r() * Math.PI * 2 + m * GOLDEN;
@@ -402,7 +403,7 @@ export class Forest {
     this.history = [];
     this.events = [];
     this.network = [];
-    this.lightMap = new Float32Array(NX * NZ);
+    this.lightMap = new Float32Array(NX * NZ).fill(1);
     this.nBase = Math.max(0.3, Math.min(1, (site.soil.nitrogen || 1.5) / 2.5));
     this.firsts = new Set();
     this.weatherOffset = 0;
@@ -429,7 +430,7 @@ export class Forest {
     this.event('cut', `${t.sp.name} #${t.id} was felled (${t.stats.co2.toFixed(0)} kg CO₂ stored in its wood)`, t.id);
   }
 
-  clear() { this.trees = []; this.year = 0; this.history = []; this.events = []; this.network = []; this.firsts.clear(); }
+  clear() { this.trees = []; this.year = 0; this.history = []; this.events = []; this.network = []; this.firsts.clear(); this.lightMap.fill(1); }
 
   weather() {
     const recs = this.site.climate.records;

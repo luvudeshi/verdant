@@ -198,6 +198,12 @@ export class World {
     for (let i = 0; i < d.length; i++) d[i] = Math.round(snap.light[i] * 255);
     this.lightTex.needsUpdate = true;
     this.under.setNetwork(snap.network, snap.trees);
+    const pl = groundUniforms.uPlants.value;
+    const live = snap.trees.filter(t => !t.dead);
+    for (let i = 0; i < pl.length; i++) {
+      const t = live[i];
+      if (t) pl[i].set(t.x, t.z, Math.min(1.6, 0.55 + t.canopyR * 0.15)); else pl[i].set(0, 0, -1);
+    }
   }
 
   groundPoint(cx, cy) {
