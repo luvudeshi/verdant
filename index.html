@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verdant: grow a food forest anywhere on Earth</title>
+  <meta name="description" content="A real-world digital twin for food forests. Real climate, soil and sun data; a self-organizing tree growth simulation; decades of growth in seconds." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><path d='M32 4C18 18 14 30 20 42c3 6 8 9 12 10V60h2v-8c10-2 16-10 16-20C50 20 42 10 32 4z' fill='%23b6e36a'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <div id="vignette"></div>
+  <div id="letterbox"><i></i><i></i></div>
+
+  <header id="topbar" class="ui">
+    <div class="brand">
+      <svg viewBox="0 0 64 64" class="leafmark"><path d="M32 4C18 18 14 30 20 42c3 6 8 9 12 10V60h2v-8c10-2 16-10 16-20C50 20 42 10 32 4z"/><path d="M33 52V22" class="vein"/></svg>
+      <span class="logo">Verdant</span>
+    </div>
+    <button id="siteChip" class="chip" title="Change location"><span class="pin">◉</span><span id="siteName">—</span><span id="siteMeta" class="muted"></span></button>
+    <nav id="views" class="seg">
+      <button data-view="canopy" class="on">Canopy</button>
+      <button data-view="under">Underground</button>
+      <button data-view="light">Light &amp; sun</button>
+    </nav>
+    <button id="cine" class="ghost" title="Cinematic camera (C)">◎ Cinematic</button>
+  </header>
+
+  <aside id="palette" class="panel ui">
+    <div class="ph"><h3>Plant palette</h3><span class="muted small" id="suitNote">ranked for this site</span></div>
+    <div id="tools" class="seg small">
+      <button data-tool="plant" class="on">Plant</button>
+      <button data-tool="inspect">Inspect</button>
+      <button data-tool="fell">Fell</button>
+    </div>
+    <div id="species"></div>
+    <div class="designs">
+      <button id="autoGuild" class="primary">✦ Auto-design guild</button>
+      <div class="row">
+        <button id="mono">Monoculture</button>
+        <button id="clear">Clear plot</button>
+      </div>
+    </div>
+  </aside>
+
+  <aside id="dash" class="panel ui">
+    <div class="ph"><h3>Forest vitals</h3><span class="muted small" id="treeCount"></span></div>
+    <div id="kpis"></div>
+    <div class="ph"><h3>Chronicle</h3><span class="muted small">emergent events</span></div>
+    <div id="events"></div>
+  </aside>
+
+  <footer id="timeline" class="panel ui">
+    <button id="play" class="play" title="Play / pause (space)"><span>▶</span></button>
+    <div class="time">
+      <div id="yearLabel">Year 0</div>
+      <div id="monthLabel" class="muted">—</div>
+    </div>
+    <div id="seasonBar" title="The year: leaf-out to leaf-fall, from this site's real temperatures"><div id="seasonLeaf"></div><div id="seasonNow"></div><div id="months"></div></div>
+    <div id="speed" class="seg small">
+      <button data-speed="0.07">1×</button>
+      <button data-speed="0.16" class="on">2×</button>
+      <button data-speed="0.4">5×</button>
+    </div>
+    <button id="ff" title="Simulate ten years instantly">+10 years ⟫</button>
+    <label class="hour">☀ <input type="range" id="hour" min="5" max="21" step="0.05" value="16" /><span id="hourLabel">16:00</span></label>
+    <select id="scenario" title="Climate scenario: shifts the real weather record">
+      <option value="0">Today's climate</option>
+      <option value="1.5">+1.5 °C warming</option>
+      <option value="3">+3 °C warming</option>
+    </select>
+  </footer>
+
+  <div id="weather" class="ui"></div>
+  <div id="inspector" class="panel ui hidden"></div>
+  <div id="hint" class="ui"></div>
+  <div id="toast"></div>
+  <div id="perf" class="ui"></div>
+
+  <section id="landing">
+    <div class="land-inner">
+      <div class="kicker">A digital twin for regenerative agriculture</div>
+      <h1>Verdant</h1>
+      <p class="lede">Choose any patch of land on Earth. Verdant pulls its real climate, soil and sunlight, then simulates how a food forest you design would grow, compete, share and feed people over the next thirty years.</p>
+      <div class="search">
+        <input id="q" placeholder="Search a town, farm or city…" autocomplete="off" />
+        <button id="geo" title="Use my location">◎</button>
+        <div id="results"></div>
+      </div>
+      <div id="quick"></div>
+      <div class="sources">
+        <span>ERA5 reanalysis</span><span>SoilGrids 250 m</span><span>GBIF occurrences</span><span>NOAA solar ephemeris</span><span>Köppen-Geiger</span>
+      </div>
+      <button id="explore" class="ghost">or explore the demo forest ↓</button>
+    </div>
+  </section>
+
+  <section id="loading" class="hidden">
+    <div class="load-inner">
+      <div class="spinner"></div>
+      <h2 id="loadTitle">Building the digital twin</h2>
+      <ul id="steps"></ul>
+    </div>
+  </section>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
