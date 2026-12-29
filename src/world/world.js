@@ -9,6 +9,34 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+// Filmic grade applied after tone mapping: gentle S-curve, split-toning
+// (cool shadows, warm highlights), vibrance and a soft vignette.
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.32 }, uWarm: { value: 0 }, uNight: { value: 0 }, uUnder: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uVig, uWarm, uNight, uUnder; varying vec2 vUv;
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      // vibrance: boost low-saturation colours more than saturated ones
+      float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+      float sat = mx - mn;
+      c = mix(vec3(l), c, 1.0 + 0.2 * (1.0 - sat) * (1.0 - uUnder * 0.5));
+      // S-curve contrast around mid-grey
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.28);
+      // split toning
+      vec3 shadowT = mix(vec3(0.94, 0.99, 1.06), vec3(0.9, 0.95, 1.12), uNight);
+      vec3 highT = mix(vec3(1.04, 1.01, 0.95), vec3(1.1, 0.98, 0.86), uWarm);
+      c *= mix(shadowT, highT, smoothstep(0.15, 0.85, l));
+      // vignette
+      vec2 q = vUv - 0.5;
+      c *= 1.0 - uVig * smoothstep(0.25, 0.85, dot(q, q) * 2.2);
+      gl_FragColor = vec4(c, 1.0);
+    }`
+};
 import { U } from './materials.js';
 import { ForestView } from './forestView.js';
 import { createGround, createGrass, groundUniforms } from './ground.js';
@@ -97,8 +125,8 @@ export class World {
     this.envScene.add(this.envSky);
     for (const s of [this.sky, this.envSky]) {
       const u = s.material.uniforms;
-      u.rayleigh.value = 2.4; u.mieCoefficient.value = 0.0028; u.mieDirectionalG.value = 0.82;
-      u.cloudCoverage.value = 0.3; u.cloudDensity.value = 0.5; u.cloudElevation.value = 0.55;
+      u.rayleigh.value = 1.15; u.mieCoefficient.value = 0.0038; u.mieDirectionalG.value = 0.86;
+      u.cloudCoverage.value = 0.38; u.cloudDensity.value = 0.55; u.cloudElevation.value = 0.6;
     }
     this.pmrem = new THREE.PMREMGenerator(r);
     this.envRT = null;
@@ -143,11 +171,14 @@ export class World {
     this.bokeh.enabled = false;
     this.composer.addPass(this.bokeh);
     this.composer.addPass(new OutputPass());
+    this.grade = new ShaderPass(GradeShader);
+    this.composer.addPass(this.grade);
 
     this.darkBg = new THREE.Color('#05080a');
     this.state = { under: 0, overlay: 0, snow: 0, grassH: 1, firefly: 0 };
     this.tween = null;
     this.cinematic = false;
+    this.frameShift = 0; this.frameShiftTarget = 0;
     this.cineAngle = 0;
     this.raycaster = new THREE.Raycaster();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -168,8 +199,8 @@ export class World {
     this.under.setSoil(site.soil);
     // meadow colour leans drier/warmer for arid sites
     const arid = Math.max(0, Math.min(1, 1 - site.norm.precip / 800));
-    groundUniforms.uGrassA.value.set('#466b2a').lerp(new THREE.Color('#7a7340'), arid * 0.7);
-    groundUniforms.uGrassB.value.set('#6b8f38').lerp(new THREE.Color('#a39556'), arid * 0.7);
+    groundUniforms.uGrassA.value.set('#4f6a2c').lerp(new THREE.Color('#7a7340'), arid * 0.7);
+    groundUniforms.uGrassB.value.set('#86913f').lerp(new THREE.Color('#a39556'), arid * 0.7);
     const top = site.soil.layers[0];
     groundUniforms.uSoil.value.setRGB(0.3 + (top.clay || 20) / 300, 0.22 + (top.sand || 40) / 500, 0.15).multiplyScalar(1 - Math.min(0.5, (top.soc || 10) / 120));
     this.buildSunPaths(site);
@@ -252,6 +283,7 @@ export class World {
     this.sunInfo = sp;
     const sv = sunVector(sp.elevation, sp.azimuth);
     const sunDir = new THREE.Vector3(...sv);
+    this.sunDirNow = sunDir;
     const day = smooth(-4, 6, sp.elevation);
     U.uDaylight.value = day;
     for (const sk of [this.sky, this.envSky]) {
@@ -270,10 +302,13 @@ export class World {
     this.hemi.intensity = lerp(0.1, 0.22, day);
     this.renderer.toneMappingExposure = lerp(0.95, 0.5, day);
     // fog takes the horizon colour
-    const fogC = new THREE.Color('#bdd0e4').lerp(new THREE.Color('#e7b58c'), warm * 0.8).lerp(new THREE.Color('#0d1424'), night)
+    const fogC = new THREE.Color('#a8c0da').lerp(new THREE.Color('#e7b58c'), warm * 0.8).lerp(new THREE.Color('#0d1424'), night)
       .lerp(new THREE.Color('#05080a'), this.state.under);
     this.scene.fog.color.copy(fogC);
-    this.scene.fog.density = lerp(0.003, 0.006, s.under);
+    this.scene.fog.density = lerp(lerp(0.0045, 0.0033, day), 0.006, s.under);
+    this.grade.uniforms.uWarm.value = warm * day;
+    this.grade.uniforms.uNight.value = night;
+    this.grade.uniforms.uUnder.value = this.state.under;
 
     if (sunDir.distanceTo(this.lastEnvSun) > 0.025) {
       this.lastEnvSun.copy(sunDir);
@@ -332,6 +367,14 @@ export class World {
       this.camera.position.lerpVectors(tw.p0, tw.p1, k);
       this.controls.target.lerpVectors(tw.t0, tw.t1, k);
       if (tw.t >= 1) this.tween = null;
+    } else if (this.landingCam && this.sunDirNow) {
+      // hero shot: sun over the camera's shoulder so the crowns are front-lit,
+      // with a slow sway instead of a full orbit
+      this.cineAngle += dt * 0.07;
+      const c = this.controls.target.set(0, 4.2, 0);
+      const sa = Math.atan2(this.sunDirNow.z, this.sunDirNow.x) + 0.5 + Math.sin(this.cineAngle) * 0.22;
+      const want = new THREE.Vector3(Math.cos(sa) * 50, 11 + Math.sin(this.cineAngle * 0.7) * 1.5, Math.sin(sa) * 50);
+      this.camera.position.lerp(want, Math.min(1, dt * 0.9));
     } else if (this.cinematic) {
       this.cineAngle += dt * 0.06;
       const c = this.controls.target;
@@ -341,6 +384,12 @@ export class World {
       this.camera.position.set(c.x + Math.cos(a) * rad, this.camera.position.y, c.z + Math.sin(a) * rad);
     }
     this.controls.update();
+    // landing page: shift the frame so the forest sits to the right of the copy
+    this.frameShift += (this.frameShiftTarget - this.frameShift) * Math.min(1, dt * 2.2);
+    if (Math.abs(this.frameShift) > 0.002) {
+      const W = window.innerWidth, H = window.innerHeight;
+      this.camera.setViewOffset(W, H, -W * 0.2 * this.frameShift, 0, W, H);
+    } else if (this.camera.view && this.camera.view.enabled) this.camera.clearViewOffset();
     this.bokeh.enabled = this.cinematic && this.state.under < 0.1;
     if (this.bokeh.enabled) this.bokeh.uniforms.focus.value = this.camera.position.distanceTo(this.controls.target);
     // bloom only for genuinely emissive things (the fungal network, fireflies); the HDR sky would wash out

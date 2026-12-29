@@ -658,7 +658,7 @@ export class Forest {
     };
     const leafBudget = 300000;
     const live = this.trees.filter(t => !t.dead);
-    const totalFol = live.reduce((s, t) => s + (t.stats.foliage || 0) * t.sp.leaves * LEAF_MULT, 0);
+    const totalFol = live.reduce((s, t) => s + (t.stats.foliage || 0) * t.sp.leaves * LEAF_MULT * 1.9, 0);
     const leafScale = Math.min(1, leafBudget / Math.max(1, totalFol));
 
     for (const t of this.trees) {
@@ -669,6 +669,10 @@ export class Forest {
       const fruits = !t.dead && sp.fruit && age >= sp.fruitAge;
       const blossoms = !t.dead && sp.blossom && age >= sp.fruitAge - 1;
       const fruitP = 0.35 * Math.min(1, t.env + 0.2);
+      // per-tree colour individuality, so crowns of one species aren't clones
+      const tj = 0.9 + 0.2 * r(), th = (r() - 0.5) * 0.1;
+      const spurAge = sp.leafYears + (sp.leafType === 2 ? 0 : 3);
+      const twigR = sp.tipR * 3.5;
       for (const n of nodes) {
         if (!n.alive || n.i === 0) continue;
         const p = nodes[n.parent];
@@ -676,9 +680,12 @@ export class Forest {
         cyl(B, p.x, p.y, p.z, n.x, n.y, n.z, n.r * BARK_VIS);
         Bg.push(n.ox, n.oy, n.oz, n.birth);
         Bi.push(sp.index, n.rand, Math.min(1, r1 / n.r), t.dead ? 1 : 0);
-        if (t.dead || !t.isFoliage(n, year)) continue;
-        // leaves
-        const cnt = Math.max(1, Math.round(sp.leaves * LEAF_MULT * leafScale * (0.7 + 0.6 * r())));
+        if (t.dead) continue;
+        const fol = t.isFoliage(n, year);
+        const spur = !fol && year - n.birth <= spurAge && n.r < twigR;
+        if (!fol && !spur) continue;
+        // leaves (spurs: short shoots on 2–4 year old wood keep a rosette of leaves)
+        const cnt = Math.max(1, Math.round(sp.leaves * LEAF_MULT * leafScale * (spur ? 0.55 : 1) * (0.7 + 0.6 * r())));
         const d = [n.dx, n.dy, n.dz];
         const [u, w] = perpBasis(d);
         for (let k = 0; k < cnt; k++) {
@@ -686,7 +693,7 @@ export class Forest {
           const ang = n.phyl + k * GOLDEN + r() * 0.6;
           const ca = Math.cos(ang), sa = Math.sin(ang);
           const out = [u[0] * ca + w[0] * sa, u[1] * ca + w[1] * sa, u[2] * ca + w[2] * sa];
-          const spread = sp.internode * 0.45;
+          const spread = sp.internode * (spur ? 0.7 : 0.55);
           const px = p.x + (n.x - p.x) * tt + (r() - 0.5) * spread, py = p.y + (n.y - p.y) * tt + (r() - 0.5) * spread * 0.6, pz = p.z + (n.z - p.z) * tt + (r() - 0.5) * spread;
           const needle = sp.leafType === 2;
           // leaf axis: outward + along shoot, drooping slightly
@@ -699,9 +706,10 @@ export class Forest {
           const Z2 = [Nn[0] * cr - X[0] * sr, Nn[1] * cr - X[1] * sr, Nn[2] * cr - X[2] * sr];
           const s = sp.leafSize * LEAF_SIZE * (0.75 + 0.5 * r()) * (0.7 + 0.3 * t.env);
           pushMat(L, px, py, pz, [X2[0] * s, X2[1] * s, X2[2] * s], [Y[0] * s, Y[1] * s, Y[2] * s], [Z2[0] * s, Z2[1] * s, Z2[2] * s]);
-          const j = 0.85 + 0.3 * r(), hue = (r() - 0.5) * 0.08;
-          const shade = 0.75 + 0.25 * n.L;
-          Lc.push(leafC[0] * j * shade * (1 + hue), leafC[1] * j * shade, leafC[2] * j * shade * (1 - hue));
+          const j = (0.85 + 0.3 * r()) * tj, hue = (r() - 0.5) * 0.08 + th;
+          // self-shading: leaves deep in the crown (low light) are darker and bluer
+          const shade = (0.55 + 0.45 * Math.min(1, n.L)) * (spur ? 0.88 : 1);
+          Lc.push(leafC[0] * j * shade * (1 + hue), leafC[1] * j * shade * (1 + hue * 0.3), leafC[2] * j * shade * (1 - hue) * (1.12 - 0.12 * shade));
           const aj = 0.8 + 0.4 * r();
           La.push(autC[0] * aj, autC[1] * aj, autC[2] * aj);
           Lg.push(n.ox, n.oy, n.oz, n.birth);

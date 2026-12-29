@@ -52,7 +52,7 @@ onmessage = ({ data }) => {
         const years = data.years || 1;
         for (let i = 0; i < years; i++) forest.step();
         const simMs = performance.now() - t0;
-        reply(id, type, { simMs });
+        reply(id, type, { simMs, simMsYr: simMs / years });
         break;
       }
     }

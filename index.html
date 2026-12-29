@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
-<body>
+<body class="landing">
   <canvas id="gl"></canvas>
   <div id="vignette"></div>
   <div id="letterbox"><i></i><i></i></div>
@@ -81,21 +81,35 @@
   <div id="toast"></div>
   <div id="perf" class="ui"></div>
 
+  <div id="veil"></div>
   <section id="landing">
     <div class="land-inner">
-      <div class="kicker">A digital twin for regenerative agriculture</div>
+      <div class="kicker"><i class="live-dot"></i>A digital twin for regenerative agriculture</div>
       <h1>Verdant</h1>
-      <p class="lede">Choose any patch of land on Earth. Verdant pulls its real climate, soil and sunlight, then simulates how a food forest you design would grow, compete, share and feed people over the next thirty years.</p>
+      <p class="tagline">Grow the forest <em>before</em> you plant it.</p>
+      <p class="lede">Choose any patch of land on Earth. Verdant pulls its real climate, soil and sunlight, then simulates how a food forest you design would grow, compete, share and feed people over the next thirty years: every branch, every root, every fungal thread.</p>
       <div class="search">
         <input id="q" placeholder="Search a town, farm or city…" autocomplete="off" />
         <button id="geo" title="Use my location">◎</button>
         <div id="results"></div>
       </div>
       <div id="quick"></div>
+      <button id="explore" class="ghost">or explore the demo forest →</button>
       <div class="sources">
         <span>ERA5 reanalysis</span><span>SoilGrids 250 m</span><span>GBIF occurrences</span><span>NOAA solar ephemeris</span><span>Köppen-Geiger</span>
       </div>
-      <button id="explore" class="ghost">or explore the demo forest ↓</button>
+    </div>
+    <div class="land-live">
+      <div class="ll-head"><i class="live-dot"></i>Live simulation · <span id="llSite">Willamette Valley, Oregon</span></div>
+      <div class="ll-row">
+        <div><b id="llYear">–</b><small>year</small></div>
+        <div><b id="llTrees">–</b><small>trees</small></div>
+        <div><b id="llLeaves">–</b><small>leaves</small></div>
+        <div><b id="llCo2">–</b><small>t CO₂ stored</small></div>
+        <div><b id="llFood">–</b><small>kg fruit / yr</small></div>
+        <div><b id="llNet">–</b><small>fungal links</small></div>
+      </div>
+      <div class="ll-season" id="llSeason"></div>
     </div>
   </section>
 

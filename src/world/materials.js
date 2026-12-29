@@ -70,7 +70,7 @@ const KINDS = {
       float vgRad = length(instanceMatrix[0].xyz);
       vMapUv = vec2(uv.x * max(1.0, floor(vgRad * 40.0)), uv.y * vgLen * 1.6 + aInfo.y * 7.0);
       #endif`,
-    extraVertex: `vBarkCol = mix(uBark[int(aInfo.x + 0.5)], vec3(0.42, 0.4, 0.38), aInfo.w);`,
+    extraVertex: `vec3 vgB = uBark[int(aInfo.x + 0.5)]; vgB = mix(vec3(dot(vgB, vec3(0.3, 0.59, 0.11))), vgB, 0.62); vBarkCol = mix(vgB, vec3(0.42, 0.4, 0.38), aInfo.w);`,
     fragPars: `varying vec3 vBarkCol;`,
     color: `diffuseColor.rgb *= vBarkCol;`
   },

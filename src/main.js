@@ -1,6 +1,7 @@
 import { World } from './world/world.js';
 import { SPECIES_BY_ID } from './data/species.js';
 import { loadSite, demoSite, geocode, reverseName, tempAt } from './data/site.js';
+import { sunPosition, clockToSolar } from './data/sun.js';
 import { rankSpecies, designGuild, designMonoculture } from './sim/design.js';
 import { sparkline } from './ui/charts.js';
 
@@ -36,8 +37,7 @@ const S = {
 // ------------------------------------------------------------------ snapshots & time
 function show(snap) {
   S.shown = snap;
-  if (snap.simMs) S.simMs = snap.simMs / Math.max(1, snap.year - (S.lastYear ?? snap.year - 1));
-  S.lastYear = snap.year;
+  if (snap.simMsYr) S.simMs = snap.simMsYr;
   world.setSnapshot(snap);
   renderDash(snap);
   renderEvents(snap);
@@ -91,7 +91,7 @@ function setPlaying(p) {
 
 // ------------------------------------------------------------------ site setup
 async function useSite(site, { plants, preGrow = 0, playing = false, fly = true, demo = false } = {}) {
-  S.site = site;
+  S.site = site; S.demo = demo;
   world.setSite(site);
   if (!demo) history.replaceState(null, '', `#${site.lat.toFixed(4)},${site.lon.toFixed(4)}`);
   const design = plants ? { plants } : designGuild(site);
@@ -401,7 +401,42 @@ $('#geo').onclick = () => {
   }, () => toast('Location permission was denied.'));
 };
 $('#explore').onclick = () => setLanding(false);
-function setLanding(on) { $('#landing').classList.toggle('gone', !on); document.body.classList.toggle('landing', on); }
+function setLanding(on) {
+  $('#landing').classList.toggle('gone', !on); document.body.classList.toggle('landing', on);
+  world.frameShiftTarget = on && innerWidth > 900 ? 1 : 0;
+  world.landingCam = on && S.demo;
+  if (!on && S.landingHour) { S.hour = S.landingHour; S.landingHour = 0; $('#hour').value = S.hour; }
+  if (!on && S.demo && S.speed < 0.07) S.speed = 0.07;
+}
+// the landing page always shows the forest at golden hour, whatever the season
+const goldenCache = new Map();
+function goldenHour(site, t) {
+  const doy = Math.floor((((t % 1) + 1) % 1) * 365) + 1;
+  const key = site.lat + ':' + doy;
+  if (goldenCache.has(key)) return goldenCache.get(key);
+  let best = 18, bd = 1e9;
+  for (let h = 13; h <= 22; h += 0.05) {
+    const e = sunPosition(site.lat, doy, clockToSolar(site.lon, site.climate.utcOffset || 0, doy, h)).elevation;
+    const d = Math.abs(e - 19);
+    if (d < bd) { bd = d; best = h; }
+  }
+  goldenCache.set(key, best);
+  return best;
+}
+function landingLive() {
+  const snap = S.shown; if (!snap) return;
+  const h = snap.history[snap.history.length - 1] || {};
+  const live = snap.trees.filter(t => !t.dead).length;
+  const set = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
+  set('#llYear', String(snap.year));
+  set('#llTrees', String(live));
+  set('#llLeaves', fmt(snap.leaves.mat.length / 16 / 1000, 0) + 'k');
+  set('#llCo2', fmt((h.co2 || 0) / 1000, 1));
+  set('#llFood', fmt(h.food || 0, 0));
+  set('#llNet', String(h.links || 0));
+  const ev = snap.events[snap.events.length - 1];
+  set('#llSeason', ev ? '“' + ev.text.replace(/<[^>]+>/g, '') + '”' : '');
+}
 setLanding(true);
 
 // ------------------------------------------------------------------ HUD
@@ -435,6 +470,11 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   tick(dt);
+  if (S.site && document.body.classList.contains('landing') && S.demo) {
+    if (!S.landingHour) S.landingHour = S.hour;
+    S.hour += (goldenHour(S.site, S.t) - S.hour) * Math.min(1, dt * 1.5);
+    if ((S.llT = (S.llT || 0) + dt) > 0.5) { S.llT = 0; landingLive(); }
+  }
   if (S.site) {
     world.update(dt, { t: S.t, hour: S.hour, under: S.under, overlay: S.overlay, wind: S.wind, playing: S.playing, speed: S.speed / 0.16, wx: S.shown?.wx });
   }
@@ -446,12 +486,16 @@ function frame(now) {
 (async () => {
   const hash = location.hash.slice(1).split(',').map(Number);
   await useSite(demoSite(), { preGrow: 14, playing: true, fly: false, demo: true });
-  S.speed = 0.07;
+  S.t = Math.floor(S.t) + 0.36; // open in early summer, not mid-winter
+  S.speed = 0.012; // a slow summer drift behind the landing copy
   $$('#speed button').forEach(x => x.classList.toggle('on', x.dataset.speed === '0.07'));
-  world.camera.position.set(26, 9, 30);
-  world.flyTo([30, 12, 33], [0, 4.5, 0], 6);
+  world.camera.position.set(30, 10, 34);
+  world.controls.target.set(0, 4.2, 0);
   world.cinematic = true;
-  $('#explore').addEventListener('click', () => { world.cinematic = false; });
+  world.landingCam = document.body.classList.contains('landing');
+  // let the camera settle into the hero shot before lifting the veil
+  setTimeout(() => $('#veil').classList.add('up'), 700);
+  $('#explore').addEventListener('click', () => { world.cinematic = false; world.flyTo([30, 12, 33], [0, 4.5, 0], 2.8); });
   if (hash.length === 2 && hash.every(Number.isFinite)) {
     const nm = await reverseName(hash[0], hash[1]);
     loadLocation({ ...nm, lat: hash[0], lon: hash[1] });
