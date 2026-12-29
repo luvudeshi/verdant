@@ -4,6 +4,8 @@
 
 Built for **CrackleHacks 2026** (theme: *Plants*).
 
+**Live demo: https://verdant-xi-eight.vercel.app**
+
 ![Verdant](docs/hero.jpg)
 
 ## Why
