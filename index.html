@@ -94,7 +94,10 @@
         <div id="results"></div>
       </div>
       <div id="quick"></div>
-      <button id="explore" class="ghost">or explore the demo forest →</button>
+      <div class="land-actions">
+        <button id="openGlobe" class="globe-btn"><i class="mini-globe"></i>Pick a spot on the globe</button>
+        <button id="explore" class="ghost">or explore the demo forest →</button>
+      </div>
       <div class="sources">
         <span>ERA5 reanalysis</span><span>SoilGrids 250 m</span><span>GBIF occurrences</span><span>NOAA solar ephemeris</span><span>Köppen-Geiger</span>
       </div>
@@ -111,6 +114,31 @@
       </div>
       <div class="ll-season" id="llSeason"></div>
     </div>
+  </section>
+
+  <section id="picker" class="hidden">
+    <div id="globeWrap"></div>
+    <header class="pk-head">
+      <div>
+        <div class="kicker"><i class="live-dot"></i>Choose your land</div>
+        <h2>Where should your forest grow?</h2>
+        <p>Drag to spin · scroll to zoom · click anywhere on Earth, or a pin</p>
+      </div>
+      <button id="pkClose" title="Close (Esc)">✕</button>
+    </header>
+    <div id="pkHover"></div>
+    <div class="pk-sun"><i></i>Daylight shown live · <span id="pkTime"></span> UTC</div>
+    <aside id="pkPanel">
+      <div class="pk-top">
+        <div class="pk-place"><b id="pkName">Locating…</b><small id="pkCoords"></small></div>
+        <div class="seg small" id="pkLayers"><button data-l="satellite" class="on">Satellite</button><button data-l="street">Map</button></div>
+      </div>
+      <div id="pkMap"></div>
+      <div class="pk-foot">
+        <span><i class="pk-sq"></i>Drag the map to place your 48 × 48 m plot</span>
+        <button id="pkGrow">Grow a forest here →</button>
+      </div>
+    </aside>
   </section>
 
   <section id="loading" class="hidden">

@@ -4,6 +4,8 @@ import { loadSite, demoSite, geocode, reverseName, tempAt } from './data/site.js
 import { sunPosition, clockToSolar } from './data/sun.js';
 import { rankSpecies, designGuild, designMonoculture } from './sim/design.js';
 import { sparkline } from './ui/charts.js';
+import { Globe } from './ui/globe.js';
+import { MapPicker } from './ui/mapPicker.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -369,8 +371,10 @@ $('#siteChip').onclick = () => { setLanding(true); $('#q').focus(); };
 
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
+  if (S.picker && e.key !== 'Escape') return;
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!S.playing); }
   else if (e.key === 'c' || e.key === 'C') setCinematic(!world.cinematic);
+  else if (e.key === 'Escape' && S.picker) closePicker();
   else if (e.key === 'Escape') { setCinematic(false); S.selected = null; renderInspector(); }
   else if (e.key === 'u') setView(S.view === 'under' ? 'canopy' : 'under');
   else if (e.key === 'l') setView(S.view === 'light' ? 'canopy' : 'light');
@@ -401,6 +405,88 @@ $('#geo').onclick = () => {
   }, () => toast('Location permission was denied.'));
 };
 $('#explore').onclick = () => setLanding(false);
+
+// ------------------------------------------------------------------ globe → map → grow
+let globe = null, mapPick = null, pkSel = null, pkTimer = 0, pkReq = 0;
+const fmtLL = (lat, lon) => `${Math.abs(lat).toFixed(3)}°${lat >= 0 ? 'N' : 'S'} ${Math.abs(lon).toFixed(3)}°${lon >= 0 ? 'E' : 'W'}`;
+function openPicker() {
+  const P = $('#picker');
+  P.classList.remove('hidden');
+  requestAnimationFrame(() => P.classList.add('on'));
+  S.picker = true;
+  if (!globe) {
+    globe = new Globe($('#globeWrap'), { pins: QUICK.map(([name, region, lat, lon]) => ({ name, region, lat, lon })), onPick: pickPoint });
+    window.verdant.globe = globe;
+    globe.onOcean = () => {
+      const h = $('.pk-head p');
+      h.textContent = 'That’s open ocean. Food forests need land: try a coastline or a continent.';
+      h.classList.add('warn');
+      clearTimeout(h._t);
+      h._t = setTimeout(() => { h.textContent = 'Drag to spin · scroll to zoom · click anywhere on Earth, or a pin'; h.classList.remove('warn'); }, 3200);
+    };
+    globe.onHover = (h, e) => {
+      const el = $('#pkHover');
+      if (!h) return el.classList.remove('on');
+      el.innerHTML = h.pin ? `<b>${h.name}</b>${h.region}` : fmtLL(h.lat, h.lon);
+      el.style.left = e.clientX + 'px'; el.style.top = e.clientY + 'px';
+      el.classList.add('on');
+    };
+  }
+  globe.resize();
+  globe.start();
+  const d = new Date();
+  $('#pkTime').textContent = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+function closePicker() {
+  const P = $('#picker');
+  P.classList.remove('on');
+  S.picker = false;
+  setTimeout(() => { if (!S.picker) { P.classList.add('hidden'); globe?.stop(); } }, 600);
+}
+function pickPoint(p) {
+  const P = $('#picker');
+  const wasOpen = P.classList.contains('mapopen');
+  P.classList.add('mapopen');
+  if (innerWidth > 900) globe.offTarget = Math.min(560, innerWidth * 0.46) / 2 + 12;
+  if (!mapPick) {
+    mapPick = new MapPicker($('#pkMap'), { onMove: c => placeName(c) });
+    $$('#pkLayers button').forEach(b => (b.onclick = () => {
+      $$('#pkLayers button').forEach(x => x.classList.toggle('on', x === b));
+      mapPick.setMode(b.dataset.l);
+    }));
+  }
+  if (p.name) pkSel = { name: p.name, region: p.region, lat: p.lat, lon: p.lon, fixed: true };
+  $('#pkName').textContent = p.name || 'Locating…';
+  $('#pkCoords').textContent = fmtLL(p.lat, p.lon);
+  setTimeout(() => { mapPick.invalidate(); mapPick.flyTo(p.lat, p.lon, 16); }, wasOpen ? 0 : 450);
+}
+function placeName(c) {
+  $('#pkCoords').textContent = fmtLL(c.lat, c.lon);
+  if (pkSel?.fixed && Math.hypot(pkSel.lat - c.lat, pkSel.lon - c.lon) < 0.02) { pkSel = { ...pkSel, lat: c.lat, lon: c.lon }; return; }
+  pkSel = { name: 'Your plot', region: '', lat: c.lat, lon: c.lon };
+  clearTimeout(pkTimer);
+  const id = ++pkReq;
+  pkTimer = setTimeout(async () => {
+    const nm = await reverseName(c.lat, c.lon);
+    if (id !== pkReq) return;
+    pkSel = { ...pkSel, ...nm };
+    $('#pkName').textContent = nm.name + (nm.region ? ', ' + nm.region.split(', ').pop() : '');
+  }, 450);
+}
+$('#openGlobe').onclick = openPicker;
+$('#pkClose').onclick = closePicker;
+$('#pkGrow').onclick = async () => {
+  const c = mapPick.center();
+  let sel = { ...(pkSel || {}), lat: c.lat, lon: c.lon };
+  if (!sel.name || sel.name === 'Your plot') {
+    $('#pkGrow').textContent = 'Locating…';
+    clearTimeout(pkTimer); pkReq++;
+    sel = { ...sel, ...(await reverseName(c.lat, c.lon)) };
+    $('#pkGrow').textContent = 'Grow a forest here →';
+  }
+  closePicker();
+  loadLocation({ name: sel.name || 'Your plot', region: sel.region || '', lat: sel.lat, lon: sel.lon });
+};
 function setLanding(on) {
   $('#landing').classList.toggle('gone', !on); document.body.classList.toggle('landing', on);
   world.frameShiftTarget = on && innerWidth > 900 ? 1 : 0;
@@ -475,7 +561,7 @@ function frame(now) {
     S.hour += (goldenHour(S.site, S.t) - S.hour) * Math.min(1, dt * 1.5);
     if ((S.llT = (S.llT || 0) + dt) > 0.5) { S.llT = 0; landingLive(); }
   }
-  if (S.site) {
+  if (S.site && !S.picker) {
     world.update(dt, { t: S.t, hour: S.hour, under: S.under, overlay: S.overlay, wind: S.wind, playing: S.playing, speed: S.speed / 0.16, wx: S.shown?.wx });
   }
   hud(dt);

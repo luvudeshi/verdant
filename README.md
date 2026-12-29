@@ -14,7 +14,7 @@ Food forests (multi-layer, perennial, polyculture plantings) store more carbon, 
 
 ## What it does
 
-1. **Choose a location.** Search any town or use your GPS location.
+1. **Choose a location.** Spin a 3D globe (land rasterised from Natural Earth, with the real day/night terminator for this moment) and click anywhere. It zooms into a satellite or street map where you drag your actual 48 × 48 m plot into place. You can also search any town or use GPS.
 2. **Verdant builds a site model from live open data:**
    | Source | What it provides |
    |---|---|
@@ -95,7 +95,7 @@ npm run dev
 ```
 
 ## Tech
-JavaScript (ES2022), Three.js r188 (WebGL2, custom GLSL), Vite, Web Workers, Open-Meteo API (ERA5), ISRIC SoilGrids REST API, GBIF API, BigDataCloud reverse geocoding, Google Fonts (Instrument Serif, Inter, JetBrains Mono). Deployed on Vercel.
+JavaScript (ES2022), Three.js r188 (WebGL2, custom GLSL), Leaflet, Natural Earth via world-atlas/topojson, Esri World Imagery and OpenStreetMap tiles, Vite, Web Workers, Open-Meteo API (ERA5), ISRIC SoilGrids REST API, GBIF API, BigDataCloud reverse geocoding, Google Fonts (Instrument Serif, Inter, JetBrains Mono). Deployed on Vercel.
 
 ## References
 - Palubicki, W. et al. (2009). *Self-organizing tree models for image synthesis.* ACM SIGGRAPH.

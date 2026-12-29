@@ -14,7 +14,7 @@
 Food forests are layered, perennial gardens that mimic a woodland edge: nut trees above, fruit trees below, berry shrubs and nitrogen fixers in between. They store far more carbon, hold more water and support more life than monoculture orchards, while still feeding people. But designing one is a 20-year gamble. Will this fig survive my winters? Will the walnut poison the apples? Which tree will shade out which? We wanted a tool that answers those questions *for your actual piece of land* before you dig a single hole.
 
 ## What it does
-- **Pick any place on Earth.** Verdant builds a site model from live open data: 10 years of daily ERA5 weather (3,653 days), SoilGrids soil profiles across 5 depth horizons, GBIF plant records, and the NOAA solar ephemeris. It classifies the Köppen-Geiger climate and USDA hardiness zone, and derives real leaf-out and leaf-fall dates from the temperature record.
+- **Pick any place on Earth.** Spin a 3D globe that shows the real day/night line for this moment, click a spot, and drag your actual 48 × 48 m plot into place on a satellite map. Verdant then builds a site model from live open data: 10 years of daily ERA5 weather (3,653 days), SoilGrids soil profiles across 5 depth horizons, GBIF plant records, and the NOAA solar ephemeris. It classifies the Köppen-Geiger climate and USDA hardiness zone, and derives real leaf-out and leaf-fall dates from the temperature record.
 - **Auto-design a guild.** It ranks 15 species against that climate and lays out canopy, sub-canopy and shrub layers, with tall trees on the *poleward* side (from the sun path) so they never shade the fruit trees.
 - **Grow it.** Each simulated year replays a real year of that site's weather. Every tree competes for light in a shared 3D voxel grid and for water in a soil grid. It is fed by nitrogen-fixing neighbours, poisoned by walnut juglone, killed by frost or drought, and linked to others through mycorrhizal fungal networks that move carbon from sunlit trees to shaded ones. A live dashboard tracks CO₂ stored, harvest (and how many people it feeds), transpiration, canopy cover, biodiversity (Shannon H′) and fungal carbon flux. A "Chronicle" logs the events as they *emerge*: droughts, first harvests, a network forming, a tree shaded out.
 - **Three views.** *Canopy*, with seasons, blossom, fruit, autumn colour, falling leaves, snow and fireflies. *Underground*, with real soil horizons, root systems and the glowing fungal network. *Light & sun*, with the simulation's light map and the real solstice sun paths for that latitude.
@@ -48,7 +48,7 @@ How much of a tree's form comes down to light; how Köppen climate classes are a
 - More species, including region-specific native plants suggested from the GBIF records.
 
 ## Built with
-javascript · three.js · webgl · glsl · vite · web-workers · open-meteo · era5 · soilgrids · gbif · vercel
+javascript · three.js · webgl · glsl · leaflet · natural-earth · vite · web-workers · open-meteo · era5 · soilgrids · gbif · vercel
 
 ---
 
@@ -59,7 +59,7 @@ Record the screen at 1080p (macOS: Cmd + Shift + 5) in a full-screen browser at 
 | Time | On screen | Voiceover |
 |---|---|---|
 | 0:00–0:15 | Landing page with the demo forest drifting behind it | "Food forests store more carbon and feed more people than orchards, but designing one is a twenty-year gamble. Verdant lets you see the next thirty years first." |
-| 0:15–0:35 | Type a town (e.g. **Lisbon** or your own town). The loading list fills in | "I pick any place on Earth. Verdant pulls ten years of real daily weather, the soil profile, local plant records, and the exact solar ephemeris. It works out the climate class, hardiness zone and when leaves come out and fall." |
+| 0:15–0:35 | Click **Pick a spot on the globe**, spin it, click a place; the satellite map zooms in; drag the plot onto a field; **Grow a forest here**. The loading list fills in | "I pick any place on Earth. Verdant pulls ten years of real daily weather, the soil profile, local plant records, and the exact solar ephemeris. It works out the climate class, hardiness zone and when leaves come out and fall." |
 | 0:35–0:50 | The guild appears; hover the palette's suitability scores | "It ranks fifteen species against that climate and designs a layered guild, with tall nut trees on the north side so they never shade the fruit trees." |
 | 0:50–1:20 | Press ▶ at 2×. Spring blossom → summer → autumn colour and falling leaves → snow. Then **+10 years** | "Every year replays a real year of weather. These trees aren't modelled by hand. They grow using a SIGGRAPH self-organizing tree algorithm, competing for light in a 3D shadow grid, bending toward gaps and shedding branches that don't pay for themselves. Ten years takes a fraction of a second, in a background worker." |
 | 1:20–1:40 | Point at the dashboard and the Chronicle | "The dashboard tracks carbon, harvest, water and biodiversity. Events emerge on their own: a drought year, a first harvest, black walnut juglone suppressing an apple." |
