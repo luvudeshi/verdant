@@ -44,7 +44,7 @@ export class Underground {
           float pebble = smoothstep(0.78, 0.8, texture2D(uNoise, q * 3.1 + 7.0).r);
           c = mix(c, vec3(0.55, 0.52, 0.48), pebble * 0.6);
           float fade = smoothstep(${DEPTH.toFixed(1)}, 0.0, d) * 0.6 + 0.4;
-          gl_FragColor = vec4(c * fade, uUnder * 0.96);
+          gl_FragColor = vec4(c * fade * 0.5, uUnder * 0.9);
           #include <colorspace_fragment>
         }`
     });
@@ -79,12 +79,12 @@ export class Underground {
     ];
     for (const e of edges) {
       const strength = Math.sqrt(Math.abs(e.flow) / maxFlow);
-      const c = (GUILD_COLORS[e.guild] || GUILD_COLORS.AM).clone().multiplyScalar(0.5 + 1.8 * strength);
+      const c = (GUILD_COLORS[e.guild] || GUILD_COLORS.AM).clone().multiplyScalar(0.35 + 1.1 * strength);
       const strands = 3 + Math.round(strength * 4);
       for (let s = 0; s < strands; s++) {
-        const a = [e.ax + (rnd() - 0.5) * 0.6, -0.2 - rnd() * 0.5, e.az + (rnd() - 0.5) * 0.6];
-        const b = [e.bx + (rnd() - 0.5) * 0.6, -0.2 - rnd() * 0.5, e.bz + (rnd() - 0.5) * 0.6];
-        const mid = [(a[0] + b[0]) / 2 + (rnd() - 0.5) * 2.2, -0.35 - rnd() * 0.9, (a[2] + b[2]) / 2 + (rnd() - 0.5) * 2.2];
+        const a = [e.ax + (rnd() - 0.5) * 0.6, -0.25 - rnd() * 1.1, e.az + (rnd() - 0.5) * 0.6];
+        const b = [e.bx + (rnd() - 0.5) * 0.6, -0.25 - rnd() * 1.1, e.bz + (rnd() - 0.5) * 0.6];
+        const mid = [(a[0] + b[0]) / 2 + (rnd() - 0.5) * 2.2, -0.6 - rnd() * 2.0, (a[2] + b[2]) / 2 + (rnd() - 0.5) * 2.2];
         let prev = a;
         const N = 28;
         for (let k = 1; k <= N; k++) {
@@ -106,7 +106,7 @@ export class Underground {
         for (let k = 0; k < n; k++) {
           pA.push(...src); pB.push(...dst); pC.push(...mid);
           pPhase.push(rnd(), 0.15 + 0.25 * rnd());
-          pCol.push(c.r * 1.6, c.g * 1.6, c.b * 1.6);
+          pCol.push(c.r * 2.2, c.g * 2.2, c.b * 2.2);
         }
       }
     }
@@ -117,7 +117,7 @@ export class Underground {
       const n = 16 + Math.min(50, Math.floor(t.rootR * 6));
       for (let k = 0; k < n; k++) {
         const ang = rnd() * Math.PI * 2, r0 = rnd() * t.rootR * 0.8;
-        let p = [t.x + Math.cos(ang) * r0, -0.1 - rnd() * 0.8, t.z + Math.sin(ang) * r0];
+        let p = [t.x + Math.cos(ang) * r0, -0.1 - rnd() * 1.8, t.z + Math.sin(ang) * r0];
         for (let s = 0; s < 4; s++) {
           const q = [p[0] + (rnd() - 0.5) * 0.4, p[1] + (rnd() - 0.5) * 0.15, p[2] + (rnd() - 0.5) * 0.4];
           pos.push(...p, ...q); col.push(c.r, c.g, c.b, c.r * 0.3, c.g * 0.3, c.b * 0.3);

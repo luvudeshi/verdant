@@ -109,8 +109,9 @@ export function createGrass(count = 120000, extent = 80) {
     Object.assign(shader.uniforms, U, groundUniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform float uClock, uWind, uSnow, uUnder, uGrassH;
+        uniform float uClock, uWind, uSnow, uUnder, uGrassH, uOverlay;
         uniform vec3 uGrassA, uGrassB, uGrassTint;
+        uniform vec3 uPlants[64];
         varying float vGrassY;
         ${LIGHT_SAMPLE}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 0.0, 1.0);')
@@ -119,7 +120,12 @@ export function createGrass(count = 120000, extent = 80) {
         vec3 org = vec3(instanceMatrix[3].x, 0.0, instanceMatrix[3].z);
         float inPlot;
         float light = plotLight(org.xz, inPlot);
-        float hs = mix(0.18, 1.0, smoothstep(0.25, 0.85, light)) * (1.0 - 0.85 * uSnow) * (1.0 - uUnder) * uGrassH;
+        float hs = mix(0.18, 1.0, smoothstep(0.25, 0.85, light)) * (1.0 - 0.85 * uSnow) * (1.0 - uUnder) * (1.0 - 0.85 * uOverlay) * uGrassH;
+        for (int i = 0; i < 64; i++) {
+          vec3 pl = uPlants[i];
+          if (pl.z < 0.0) break;
+          hs *= smoothstep(pl.z * 0.7, pl.z * 1.05, length(org.xz - pl.xy));
+        }
         transformed.y *= hs;
         float bend = position.y * position.y;
         float ph = uClock * 1.7 + org.x * 0.31 + org.z * 0.23;

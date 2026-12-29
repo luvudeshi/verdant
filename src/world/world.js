@@ -26,25 +26,36 @@ const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1
 // Distant woodland ring: low-poly crowns that give the meadow a horizon and depth.
 function createTreeline() {
   const g = new THREE.Group();
-  const crown = new THREE.IcosahedronGeometry(1, 1), trunk = new THREE.CylinderGeometry(0.15, 0.25, 1, 5).translate(0, 0.5, 0);
-  const n = 1400;
-  const cm = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), n);
-  const tm = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: '#3a2e24', roughness: 1 }), n);
+  const crown = new THREE.IcosahedronGeometry(1, 2), trunk = new THREE.CylinderGeometry(0.15, 0.25, 1, 5).translate(0, 0.5, 0);
+  // displace crown vertices so silhouettes read as foliage, not spheres
+  const pa = crown.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(pa, i);
+    const k = 1 + 0.22 * Math.sin(v.x * 7.1 + v.y * 3.3) * Math.cos(v.z * 5.7 - v.y * 4.1);
+    pa.setXYZ(i, v.x * k, v.y * k, v.z * k);
+  }
+  crown.computeVertexNormals();
+  const trees = 700, puffs = 3;
+  const cm = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), trees * puffs);
+  const tm = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: '#3a2e24', roughness: 1 }), trees);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, r = 165 + Math.pow(Math.random(), 1.3) * 320;
+  let k = 0;
+  for (let i = 0; i < trees; i++) {
+    const a = Math.random() * Math.PI * 2, r = 175 + Math.pow(Math.random(), 1.3) * 320;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    const h = 9 + Math.random() * 13, w = h * (0.3 + Math.random() * 0.12);
-    const conifer = Math.random() < 0.3;
-    q.setFromEuler(new THREE.Euler(0, Math.random() * 6, 0));
-    m.compose(new THREE.Vector3(x, h * (conifer ? 0.55 : 0.62), z), q, new THREE.Vector3(w, h * (conifer ? 0.55 : 0.4), w));
-    cm.setMatrixAt(i, m);
-    c.set(conifer ? '#33503a' : '#4d6a3c').offsetHSL((Math.random() - 0.5) * 0.04, -0.1, (Math.random() - 0.5) * 0.06);
-    cm.setColorAt(i, c);
-    m.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(w * 0.6, h * 0.5, w * 0.6));
+    const h = 10 + Math.random() * 12, w = h * (0.26 + Math.random() * 0.1);
+    const base = new THREE.Color(Math.random() < 0.3 ? '#3b5240' : '#55703f').offsetHSL((Math.random() - 0.5) * 0.04, -0.15, (Math.random() - 0.5) * 0.05);
+    for (let p = 0; p < puffs; p++) {
+      q.setFromEuler(new THREE.Euler(Math.random(), Math.random() * 6, Math.random()));
+      const s = w * (0.65 + Math.random() * 0.4);
+      m.compose(new THREE.Vector3(x + (Math.random() - 0.5) * w, h * 0.6 + (Math.random() - 0.3) * w * 0.8, z + (Math.random() - 0.5) * w), q, new THREE.Vector3(s, s * 0.9, s));
+      cm.setMatrixAt(k, m);
+      c.copy(base).offsetHSL(0, 0, (Math.random() - 0.5) * 0.04);
+      cm.setColorAt(k++, c);
+    }
+    m.compose(new THREE.Vector3(x, 0, z), q.identity(), new THREE.Vector3(w * 0.5, h * 0.55, w * 0.5));
     tm.setMatrixAt(i, m);
   }
-  cm.receiveShadow = false;
   g.add(cm, tm);
   return g;
 }
@@ -221,7 +232,7 @@ export class World {
     this.view = view;
     if (view === 'under') {
       this.controls.maxPolarAngle = Math.PI * 0.75;
-      this.flyTo([19, 1.6, 24], [0, -1.3, 0]);
+      this.flyTo([21, 5.5, 26], [0, -1.4, 0]);
     } else {
       this.controls.maxPolarAngle = Math.PI * 0.485;
       if (this.camera.position.y < 1.5 || view === 'canopy') this.flyTo([34, 16, 38], [0, 3.5, 0]);
@@ -333,10 +344,10 @@ export class World {
     this.bokeh.enabled = this.cinematic && this.state.under < 0.1;
     if (this.bokeh.enabled) this.bokeh.uniforms.focus.value = this.camera.position.distanceTo(this.controls.target);
     // bloom only for genuinely emissive things (the fungal network, fireflies); the HDR sky would wash out
-    this.bloom.enabled = this.state.under > 0.02 || this.state.firefly > 0.02;
-    this.bloom.threshold = this.state.under > 0.02 ? 0.55 : 0.9;
-    this.bloom.strength = lerp(0.3, 1.1, this.state.under) + this.state.firefly * 0.4;
-    this.sky.visible = this.state.under < 0.55;
+    this.bloom.enabled = this.state.under > 0.25 || (this.state.firefly > 0.02 && day < 0.3);
+    this.bloom.threshold = this.state.under > 0.02 ? 0.7 : 0.9;
+    this.bloom.strength = lerp(0.3, 0.62, this.state.under) + this.state.firefly * 0.4;
+    this.sky.visible = this.state.under < 0.25;
     this.scene.background = this.sky.visible ? null : this.darkBg;
     this.hemi.intensity *= 1 - 0.6 * this.state.under;
     this.sun.intensity *= 1 - 0.7 * this.state.under;
